@@ -1,0 +1,6 @@
+pre-commit
+numpy
+requests
+scipy
+shapely
+tqdm
