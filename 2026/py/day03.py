@@ -75,7 +75,7 @@ def solve_part(part_label: str, part_fn: typing.Callable, *args, expected=None):
     print(f"Part {part_label}: {result}  ({int((end - start) * 1000)} ms)  {regress}")
 
 
-def get_test_data() -> tuple[tuple[str, str | float], tuple[str, str | float]]:
+def get_test_data() -> tuple[tuple[typing.TextIO, str | float], tuple[typing.TextIO, str | float]]:
     """Keep test data out of the way at the bottom of this file."""
     TEST_INPUT1 = """
 #####
