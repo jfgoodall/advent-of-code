@@ -6,15 +6,8 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from io import StringIO
 
-try:
-    from tqdm import tqdm
-except ImportError:
 
-    def tqdm(iterable=None, **kwargs):
-        return iterable
-
-
-class Adjacent(Enum):
+class Path(Enum):
     connected = auto()
     blocked = auto()
     empty = auto()
@@ -25,10 +18,10 @@ Point = namedtuple("Point", ["i", "j"])
 
 @dataclass(slots=True)
 class Neighbors:
-    up: Adjacent = Adjacent.blocked
-    down: Adjacent = Adjacent.blocked
-    left: Adjacent = Adjacent.blocked
-    right: Adjacent = Adjacent.blocked
+    up: Path = Path.blocked
+    down: Path = Path.blocked
+    left: Path = Path.blocked
+    right: Path = Path.blocked
 
     @classmethod
     def create(cls, grid, i, j):
@@ -47,28 +40,10 @@ class Neighbors:
             if n_i >= 0 and n_i < rows and n_j >= 0 and n_j < cols:
                 n_val = grid[n_i][n_j]
                 if n_val == ".":
-                    setattr(n, field_name, Adjacent.empty)
+                    setattr(n, field_name, Path.empty)
                 elif n_val in connectors:
-                    setattr(n, field_name, Adjacent.connected)
+                    setattr(n, field_name, Path.connected)
         return n
-
-    def num_connectable(self):
-        return (
-            (self.up is not Adjacent.blocked)
-            + (self.down is not Adjacent.blocked)
-            + (self.left is not Adjacent.blocked)
-            + (self.right is not Adjacent.blocked)
-        )
-
-    def empty_to_blocked(self):
-        if self.up is Adjacent.empty:
-            self.up = Adjacent.blocked
-        if self.down is Adjacent.empty:
-            self.down = Adjacent.blocked
-        if self.left is Adjacent.empty:
-            self.left = Adjacent.blocked
-        if self.right is Adjacent.empty:
-            self.right = Adjacent.blocked
 
 
 def iter_grid(grid):
@@ -82,21 +57,32 @@ def print_grid(grid):
         print("".join(line))
 
 
-def resolve_trace(grid, i, j, n):
-    if n.num_connectable() != 2:
-        return False
-    if n.up is not Adjacent.blocked and n.left is not Adjacent.blocked:
+def resolve_trace(grid, i, j):
+    n = Neighbors.create(grid, i, j)
+    if n.up is Path.connected and n.left is Path.connected:
         grid[i][j] = "J"
-    elif n.up is not Adjacent.blocked and n.right is not Adjacent.blocked:
+    elif n.up is Path.connected and n.right is Path.connected:
         grid[i][j] = "L"
-    elif n.up is not Adjacent.blocked and n.down is not Adjacent.blocked:
+    elif n.up is Path.connected and n.down is Path.connected:
         grid[i][j] = "|"
-    elif n.down is not Adjacent.blocked and n.left is not Adjacent.blocked:
+    elif n.down is Path.connected and n.left is Path.connected:
         grid[i][j] = "7"
-    elif n.down is not Adjacent.blocked and n.right is not Adjacent.blocked:
+    elif n.down is Path.connected and n.right is Path.connected:
         grid[i][j] = "F"
-    elif n.left is not Adjacent.blocked and n.right is not Adjacent.blocked:
+    elif n.left is Path.connected and n.right is Path.connected:
         grid[i][j] = "-"
+    elif n.up is Path.blocked and n.left is Path.blocked:
+        grid[i][j] = "F"
+    elif n.up is Path.blocked and n.right is Path.blocked:
+        grid[i][j] = "7"
+    elif n.up is Path.blocked and n.down is Path.blocked:
+        grid[i][j] = "-"
+    elif n.down is Path.blocked and n.left is Path.blocked:
+        grid[i][j] = "L"
+    elif n.down is Path.blocked and n.right is Path.blocked:
+        grid[i][j] = "J"
+    elif n.left is Path.blocked and n.right is Path.blocked:
+        grid[i][j] = "|"
     else:
         return False
     return True
@@ -121,26 +107,46 @@ def part1(grid):
         num_damaged = len(damaged)
         repaired = set()
         for i, j in damaged:
-            n = Neighbors.create(grid, i, j)
-            fixed_trace = resolve_trace(grid, i, j, n)
-            if not fixed_trace:
-                n.empty_to_blocked()
-                fixed_trace = resolve_trace(grid, i, j, n)
-            if fixed_trace:
+            if resolve_trace(grid, i, j):
                 repaired.add(Point(i, j))
         damaged -= repaired
 
     return calc_cost(grid)
 
 
-def part2(parsed):
-    pass
+def walk_path(grid, start):
+    # path_map = {
+    #     ("|", "|"): None,
+    #     ("|", "7"): None,
+    #     ("|", "F"): None,
+    #     ("|", "J"): None,
+    #     ("|", "L"): None,
+    # }
+
+    def walk_away_from(pt, origin):
+        while grid[pt.i][pt.j] == ".":
+            pass
+        return pt
+
+
+def part2(grid):
+    """
+    track endpoints of connected segments; iterate on those instead
+    extend each endpoint as far as it's forced to go then check for cycle
+    """
+    damaged = set()
+    for i, j, val in iter_grid(grid):
+        if val == ".":
+            damaged.add(Point(i, j))
+        elif val != "#":
+            # p1, p2 = walk_path(Point(i, j))
+            pass
 
 
 def parse_input(data_src: typing.TextIO) -> list[typing.Any]:
     data_src.seek(0)
     grid = [list(line) for line in data_src.read().splitlines()]
-    return [grid]  # note: return single item as [item] for *parse_input
+    return [grid]
 
 
 def main():
@@ -180,7 +186,7 @@ L...#...-.
     TEST_ANSWER1 = 1853455
 
     TEST_INPUT2 = TEST_INPUT1
-    TEST_ANSWER2 = float("nan")
+    TEST_ANSWER2 = 2663193
 
     return ((StringIO(TEST_INPUT1.strip()), TEST_ANSWER1), (StringIO(TEST_INPUT2.strip()), TEST_ANSWER2))
 
